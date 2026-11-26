@@ -39,6 +39,7 @@ def suggest_top_k_workflow(
     questions: list[SeedQuestion],
     ratings: list[Rating] | None = None,
     candidates: tuple[int, ...] = _DEFAULT_CANDIDATES,
+    collection: str | None = None,
 ) -> Suggestion | None:
     """最小闭环的「建议」编排：跑多组 top_k 评估 → 收集 scores → suggest。
 
@@ -47,6 +48,7 @@ def suggest_top_k_workflow(
         questions: 种子问题（对每组候选值都跑一遍评估）。
         ratings: 用户评分（用于置信度样本量）。
         candidates: 候选 top_k 值。
+        collection: 检索用的 Qdrant collection（None 用全局默认）。
 
     Returns:
         `Suggestion`（建议调到最优 top_k），或 `None`（无需调整）。
@@ -57,7 +59,7 @@ def suggest_top_k_workflow(
     scores: dict[int, float] = {}
     for k in candidates:
         trial_cfg = cfg.model_copy(update={"top_k": k})
-        run = run_evaluation(questions, config=trial_cfg)
+        run = run_evaluation(questions, config=trial_cfg, collection=collection)
         scores[k] = run.avg_faithfulness
         logger.info("top_k=%d → avg_faithfulness=%.3f", k, run.avg_faithfulness)
 

@@ -57,25 +57,37 @@ def get_client() -> QdrantClient:
     return _client
 
 
-def ensure_collection() -> None:
+def ensure_collection(collection: str | None = None) -> None:
     """确保 collection 存在（不存在则创建）。"""
     client = get_client()
     settings = get_settings()
+    collection = collection or settings.qdrant.collection
     existing = {c.name for c in client.get_collections().collections}
-    if settings.qdrant.collection not in existing:
+    if collection not in existing:
         client.create_collection(
-            collection_name=settings.qdrant.collection,
+            collection_name=collection,
             vectors_config=VectorParams(size=settings.embedding.dim, distance=Distance.COSINE),
         )
-        logger.info("创建 collection %s", settings.qdrant.collection)
+        logger.info("创建 collection %s", collection)
 
 
-def index_chunks(chunks: list[dict]) -> int:
+def clear_collection(collection: str | None = None) -> None:
+    """删除并重建 collection（清空所有向量）。用于评估闭环的单文档语义。"""
+    settings = get_settings()
+    collection = collection or settings.qdrant.collection
+    client = get_client()
+    client.delete_collection(collection_name=collection)
+    logger.info("已清空 collection %s", collection)
+    ensure_collection(collection)
+
+
+def index_chunks(chunks: list[dict], collection: str | None = None) -> int:
     """把 chunks 编码后写入 Qdrant。chunk 结构：{"id", "text", "meta"}。"""
     if not chunks:
         return 0
-    ensure_collection()
     settings = get_settings()
+    collection = collection or settings.qdrant.collection
+    ensure_collection(collection)
     client = get_client()
 
     texts = [c["text"] for c in chunks]
@@ -89,6 +101,6 @@ def index_chunks(chunks: list[dict]) -> int:
         )
         for i, c in enumerate(chunks)
     ]
-    client.upsert(collection_name=settings.qdrant.collection, points=points)
-    logger.info("写入 %d 个向量到 %s", len(points), settings.qdrant.collection)
+    client.upsert(collection_name=collection, points=points)
+    logger.info("写入 %d 个向量到 %s", len(points), collection)
     return len(points)

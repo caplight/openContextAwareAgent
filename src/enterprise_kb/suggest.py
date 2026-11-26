@@ -62,9 +62,10 @@ def suggest_top_k(
     confidence = compute_confidence(ratings or [])
 
     if cur_score is not None:
+        direction = "调高" if best_k > current else "调低"
         reason = (
             f"试了几组后 top_k={best_k} 的忠实度明显更高"
-            f"（{best_score:.2f} vs {cur_score:.2f}），建议上调"
+            f"（{best_score:.2f} vs {cur_score:.2f}），建议{direction}"
         )
     else:
         reason = f"top_k={best_k} 的忠实度最高（{best_score:.2f}），建议采用"

@@ -89,6 +89,7 @@ def run_evaluation(
     questions: list[SeedQuestion],
     config: ResolvedConfig | None = None,
     judge_model: str = "deepseek-chat",
+    collection: str | None = None,
 ) -> EvaluationRun:
     """对每个种子问题跑 retrieve + generate + RAGAS 打分（串行）。
 
@@ -96,6 +97,7 @@ def run_evaluation(
         questions: 种子问题（含 expected_answer，作 context_precision 的 reference）。
         config: 已 resolve 的助手配置（None 时用全局默认）。
         judge_model: RAGAS judge LLM 名称。
+        collection: 检索用的 Qdrant collection（None 用全局默认，评估闭环传 eval_collection）。
 
     Returns:
         EvaluationRun（含每条结果 + config_snapshot）。
@@ -109,7 +111,7 @@ def run_evaluation(
 
     results: list[EvaluationResult] = []
     for i, q in enumerate(questions, start=1):
-        contexts = retrieve_hybrid(q.question, top_k=cfg.top_k)
+        contexts = retrieve_hybrid(q.question, top_k=cfg.top_k, collection=collection)
         answer = generate_answer(q.question, contexts, model=cfg.generative_model).content
         f, cp = _score_ragas(q.question, answer, contexts, q.expected_answer or "")
         results.append(

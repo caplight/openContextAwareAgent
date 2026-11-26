@@ -27,7 +27,7 @@ def _mock_run_eval(monkeypatch):
     monkeypatch.setattr(
         orchestrator,
         "run_evaluation",
-        lambda q, config=None: SimpleNamespace(avg_faithfulness=_SCORES[config.top_k]),
+        lambda q, config=None, collection=None: SimpleNamespace(avg_faithfulness=_SCORES[config.top_k]),
     )
 
 
@@ -58,7 +58,7 @@ def test_suggest_workflow_evaluates_all_candidates(monkeypatch):
     evaluated = []
     monkeypatch.setattr(orchestrator, "get_resolved_config", lambda aid: _cfg(5))
 
-    def _run_eval(q, config=None):
+    def _run_eval(q, config=None, collection=None):
         evaluated.append(config.top_k)
         return SimpleNamespace(avg_faithfulness=_SCORES[config.top_k])
 

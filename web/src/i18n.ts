@@ -70,6 +70,7 @@ const translations: Record<Lang, Record<string, string>> = {
     evalNoSuggestion: '当前配置已是最优，无需调整',
     evalDoneTitle: '完成',
     evalDoneMsg: '已更新 top_k 为',
+    evalDone: '完成',
     evalEntry: '评估引导',
   },
   en: {
@@ -131,6 +132,7 @@ const translations: Record<Lang, Record<string, string>> = {
     evalNoSuggestion: 'Your current config is already optimal',
     evalDoneTitle: 'Done',
     evalDoneMsg: 'top_k updated to',
+    evalDone: 'Done',
     evalEntry: 'Evaluation guide',
   },
 }

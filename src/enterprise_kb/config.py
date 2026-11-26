@@ -23,6 +23,8 @@ class QdrantConfig(BaseModel):
     url: str | None = None
     path: str = "./data/qdrant"
     collection: str = "enterprise_kb"
+    # 评估闭环专用 collection（独立于主知识库，单文档语义，upload 时清空重建）
+    eval_collection: str = "enterprise_kb_eval"
 
 
 class EmbeddingConfig(BaseModel):
@@ -107,6 +109,8 @@ class Settings(BaseSettings):
     brave_api_key: SecretStr | None = None
 
     docs_dir: Path = BASE_DIR / "data" / "docs"
+    # 评估闭环专用文档目录（单文档：upload 时清空旧文件再写入，可覆盖）
+    eval_docs_dir: Path = BASE_DIR / "data" / "eval_docs"
 
 
 @lru_cache

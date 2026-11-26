@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from enterprise_kb import assistant as assistant_mod
-from enterprise_kb import embed, ingest
+from enterprise_kb import embed, ingest, retrieve
 from enterprise_kb.assistant import get_resolved_config
 from enterprise_kb.config import get_settings
 from enterprise_kb.evaluate import run_evaluation
@@ -81,19 +81,30 @@ def _ensure_default_assistant() -> None:
 
 @router.post("/upload")
 async def upload_document(file: UploadFile):
-    """保存上传的文档到 docs_dir，切分 + 索引，返回 chunk 数。"""
+    """保存上传的文档到 eval_docs_dir（清空旧文件），切分 + 索引到独立评估 collection。
+
+    单文档评估语义：每次上传覆盖上一份文档，评估 collection 只含当前文档。
+    """
     name = file.filename or ""
     suffix = ("." + name.rsplit(".", 1)[-1]).lower() if "." in name else ""
     if suffix not in _SUPPORTED_SUFFIXES:
         raise HTTPException(status_code=400, detail=f"不支持的文档类型: {suffix or '(无扩展名)'}")
 
-    docs_dir = get_settings().docs_dir
-    docs_dir.mkdir(parents=True, exist_ok=True)
-    dest = docs_dir / name
+    settings = get_settings()
+    eval_docs_dir = settings.eval_docs_dir
+    eval_docs_dir.mkdir(parents=True, exist_ok=True)
+    # 单文档：清空旧文件，保证只评估「当前这份」
+    for old in eval_docs_dir.iterdir():
+        if old.is_file():
+            old.unlink()
+    dest = eval_docs_dir / name
     dest.write_bytes(await file.read())
 
-    chunks = ingest.load_and_split(docs_dir)
-    chunk_count = embed.index_chunks(chunks)
+    # 清空评估 collection 再重建，保证只含当前文档（旧 chunk 不残留）
+    embed.clear_collection(settings.qdrant.eval_collection)
+    chunks = ingest.load_and_split(eval_docs_dir)
+    chunk_count = embed.index_chunks(chunks, collection=settings.qdrant.eval_collection)
+    retrieve.invalidate_bm25(settings.qdrant.eval_collection)
     logger.info("已上传 %s，索引 %d 个 chunk", name, chunk_count)
     return {"filename": name, "chunk_count": chunk_count}
 
@@ -103,7 +114,7 @@ async def upload_document(file: UploadFile):
 @router.post("/seed-questions")
 def seed_questions(req: SeedQuestionsRequest):
     """从已上传文档生成种子问题（用户可编辑/删除）。"""
-    chunks = ingest.load_and_split()
+    chunks = ingest.load_and_split(get_settings().eval_docs_dir)
     if not chunks:
         raise HTTPException(status_code=400, detail="尚无文档，请先上传")
     questions = generate_seed_questions(chunks, n=req.n)
@@ -119,7 +130,11 @@ def evaluate(req: EvaluateRequest):
         raise HTTPException(status_code=400, detail="种子问题为空")
     _ensure_default_assistant()
     config = get_resolved_config(DEFAULT_ASSISTANT_ID)
-    run = run_evaluation(req.questions, config=config)
+    run = run_evaluation(
+        req.questions,
+        config=config,
+        collection=get_settings().qdrant.eval_collection,
+    )
     return {"results": [r.model_dump() for r in run.results]}
 
 
@@ -135,6 +150,7 @@ def suggest(req: SuggestRequest):
         DEFAULT_ASSISTANT_ID,
         req.questions,
         ratings=req.ratings or None,
+        collection=get_settings().qdrant.eval_collection,
     )
     return {"suggestion": suggestion.model_dump() if suggestion else None}
 

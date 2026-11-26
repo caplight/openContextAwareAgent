@@ -35,6 +35,8 @@ class BM25Retriever:
         """返回 BM25 排序后的 top-k 文档（字符串，按相关度降序）。"""
         if not self._corpus:
             return []
+        # clamp：corpus 小于 k 时不越界（单文档评估场景 chunk 数可能 < candidate_n）
+        k = min(k, len(self._corpus))
         query_tokens = bm25s.tokenize(query, stopwords="en", show_progress=False)
         results, _scores = self._retriever.retrieve(query_tokens, k=k, show_progress=False)
         # results 是 numpy 数组 shape (1, k)，results[0] 是文档列表

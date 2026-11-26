@@ -28,7 +28,7 @@ def _mock_deps(monkeypatch, *, contexts=None, scores=None):
     ctx = contexts or ["片段A", "片段B"]
     sc = scores or (0.8, 0.7)
 
-    monkeypatch.setattr(evaluate, "retrieve_hybrid", lambda q, top_k=None: ctx)
+    monkeypatch.setattr(evaluate, "retrieve_hybrid", lambda q, top_k=None, collection=None: ctx)
     monkeypatch.setattr(
         evaluate, "generate_answer", lambda q, c, model=None: SimpleNamespace(content="生成的答案")
     )
@@ -89,7 +89,7 @@ def test_uses_config_top_k_and_model(monkeypatch):
     """验证 run_evaluation 把 config 的 top_k / generative_model 传给检索/生成。"""
     captured = {}
 
-    def _retrieve(q, top_k=None):
+    def _retrieve(q, top_k=None, collection=None):
         captured["top_k"] = top_k
         return ["片段"]
 
